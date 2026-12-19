@@ -1,0 +1,27 @@
+{
+  "name": "@live-dashboard/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/websocket": "^11.3.8",
+    "@live-dashboard/shared": "*",
+    "fastify": "^5.12.10",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.16",
+    "vitest": "^3.2.7"
+  }
+}

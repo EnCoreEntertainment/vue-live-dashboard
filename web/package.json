@@ -1,0 +1,26 @@
+{
+  "name": "@live-dashboard/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@live-dashboard/shared": "*",
+    "pinia": "^3.0.4",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "jsdom": "^29.0.0",
+    "vite": "^7.3.8",
+    "vitest": "^3.2.7",
+    "vue-tsc": "^3.4.3"
+  }
+}

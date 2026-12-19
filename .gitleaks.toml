@@ -1,0 +1,16 @@
+title = "gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated and third-party files"
+paths = [
+  '''package-lock\.json''',
+  '''node_modules/.*''',
+  '''.*/node_modules/.*''',
+  '''.*/dist/.*''',
+  '''docs/.*''',
+  '''test-results/.*''',
+  '''playwright-report/.*''',
+]

@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, types, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: Playwright smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+        env:
+          CI: true
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
+
+  docker:
+    name: Docker images and compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build server image
+        run: docker build -f server/Dockerfile -t vue-live-dashboard-server:local .
+      - name: Build web image
+        run: docker build -f web/Dockerfile -t vue-live-dashboard-web:local .
+      - name: Check non-root users
+        run: |
+          server_uid="$(docker run --rm --entrypoint id vue-live-dashboard-server:local -u)"
+          web_uid="$(docker run --rm --entrypoint id vue-live-dashboard-web:local -u)"
+          echo "server uid: $server_uid"
+          echo "web uid: $web_uid"
+          test "$server_uid" != "0"
+          test "$web_uid" != "0"
+      - name: Validate compose file
+        run: docker compose config
+      - name: Compose smoke test
+        run: |
+          docker compose up -d
+          ok=0
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/healthz >/dev/null; then
+              ok=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ok" != "1" ]; then
+            docker compose logs
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:8080/healthz
+          curl -fsS 'http://127.0.0.1:8080/api/items?limit=1&sort=id&order=asc' >/dev/null
+          curl -fsS http://127.0.0.1:8080/metrics >/dev/null
+      - name: Stop compose
+        if: always()
+        run: docker compose down -v
+
+  gitleaks:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run gitleaks
+        run: |
+          version=8.30.1
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks detect --source . --redact --verbose --exit-code 1
